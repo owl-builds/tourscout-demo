@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TourScout — Interactive Demo (Умный подбор отелей и фактчек)</title>
+  <meta name="description" content="Автономная интерактивная демо-версия TourScout: подбор отелей, проверка источников и фактчек, сравнение вариантов и экспорт в JSON, Markdown и CSV.">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230D9488'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='white' stroke-width='2.2'/%3E%3Cpolygon points='20.5,11.5 18,18 11.5,20.5 14,14' fill='white'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Sticky Top Bar -->
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"/>
+            <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">TourScout</h1>
+          <div class="brand-sub">Умный подбор отелей, категорий номеров и фактчекинг</div>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button type="button" id="open-trace-btn" class="btn btn-sm" title="Открыть трассировку фолбэк-пайплайна">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+          </svg>
+          <span>Трассировка /api/debug</span>
+        </button>
+
+        <button type="button" id="compare-top-btn" class="btn btn-sm btn-accent">
+          <span>Сравнить Топ-3</span>
+        </button>
+
+        <button type="button" id="theme-toggle-btn" class="btn btn-icon" aria-label="Переключить тему" title="Переключить тёмную/светлую тему">
+          <svg id="theme-icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="5"/>
+            <line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/>
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+            <line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/>
+            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+          </svg>
+          <svg id="theme-icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:none;">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Required Interactive Demo Badge -->
+    <div class="demo-banner" role="status">
+      <div class="container demo-banner-inner">
+        <div class="demo-pill">
+          <span class="demo-dot" aria-hidden="true"></span>
+          <span>Interactive Demo · Offline sample data (API calls mocked for browser review)</span>
+        </div>
+        <div class="demo-meta mono">0 external API keys · 3 datasets · SSE &amp; fact-check simulation</div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="stack-lg">
+      <!-- Scenario Selector -->
+      <section aria-labelledby="scenarios-heading">
+        <h2 id="scenarios-heading" class="section-label">1. Выберите готовый сценарий подбора</h2>
+        <div id="scenarios-grid" class="scenarios-grid"></div>
+      </section>
+
+      <!-- Workspace Top Grid: Prompt Composer + Structured Profile -->
+      <section class="workspace-grid" aria-label="Запрос и закреплённая анкета">
+        <!-- Prompt Composer -->
+        <div class="surface panel">
+          <div class="panel-head">
+            <h2 class="panel-title">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--accent-teal)" aria-hidden="true">
+                <path d="M12 3l1.912 5.813a2 2 0 0 0 1.275 1.275L21 12l-5.813 1.912a2 2 0 0 0-1.275 1.275L12 21l-1.912-5.813a2 2 0 0 0-1.275-1.275L3 12l5.813-1.912a2 2 0 0 0 1.275-1.275L12 3z"/>
+              </svg>
+              <span>Пожелания к поездке (NL-парсер)</span>
+            </h2>
+            <button type="button" id="voice-demo-btn" class="btn btn-sm" title="Имитация голосового ввода Groq Whisper">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+                <path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v4M8 23h8"/>
+              </svg>
+              <span>Голос (демо Whisper)</span>
+            </button>
+          </div>
+
+          <label for="prompt-input" class="sr-only">Текстовый запрос для подбора отелей</label>
+          <textarea id="prompt-input" class="textarea" rows="4" placeholder="Опишите пожелания или допишите правку (например: «рейтинг от 4.7», «в USD», «убери фейковые звёзды»)..."></textarea>
+
+          <div id="voice-notice" class="voice-notice" role="status"></div>
+
+          <div class="composer-actions">
+            <button type="button" id="parse-prompt-btn" class="btn btn-accent">
+              <span>Применить правку к анкете</span>
+            </button>
+            <button type="button" id="restore-prompt-btn" class="btn btn-sm">
+              <span>Исходный запрос</span>
+            </button>
+          </div>
+
+          <div>
+            <div class="section-label" style="margin-bottom:6px;">Быстрые доуточнения (offline mock parser)</div>
+            <div id="quick-chips" class="chips-wrap"></div>
+          </div>
+        </div>
+
+        <!-- Structured Trip Profile -->
+        <div class="surface panel">
+          <div class="panel-head">
+            <h2 class="panel-title">
+              <span class="status-dot" aria-hidden="true"></span>
+              <span>Закреплённая JSON-анкета</span>
+            </h2>
+            <span id="profile-route-pill" class="badge mono"></span>
+          </div>
+
+          <div id="profile-meta-grid" class="profile-meta-grid"></div>
+
+          <div class="tags-columns">
+            <div class="inset-box tags-box">
+              <div class="tags-box-head must">● Обязательно (Must-Have)</div>
+              <div id="must-tags" class="chips-wrap"></div>
+              <div class="tag-add-row">
+                <input type="text" id="must-tag-input" class="input" placeholder="Добавить обязательное…" aria-label="Новое обязательное требование">
+                <button type="button" id="must-tag-add" class="btn btn-sm">+</button>
+              </div>
+            </div>
+
+            <div class="inset-box tags-box">
+              <div class="tags-box-head nice">● Желательно (Nice-to-Have)</div>
+              <div id="nice-tags" class="chips-wrap"></div>
+              <div class="tag-add-row">
+                <input type="text" id="nice-tag-input" class="input" placeholder="Добавить желательное…" aria-label="Новое желательное требование">
+                <button type="button" id="nice-tag-add" class="btn btn-sm">+</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="run-bar">
+            <div class="run-hint">Симулирует 2-волновой поиск + параллельный фактчек <span class="mono">Semaphore(4)</span> через SSE</div>
+            <button type="button" id="run-sse-btn" class="btn btn-primary">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="5 3 19 12 5 21 5 3"/>
+              </svg>
+              <span>Запустить подбор (симуляция SSE)</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Live SSE Simulation Banner -->
+      <section id="stream-banner" class="stream-banner" aria-live="polite">
+        <div class="stream-top">
+          <div class="stream-title">
+            <span class="spinner" aria-hidden="true"></span>
+            <span id="stream-stage-label">Этап 1: сбор кандидатов…</span>
+          </div>
+          <button type="button" id="skip-stream-btn" class="btn btn-sm">Показать все сразу</button>
+        </div>
+        <div class="progress-track">
+          <div id="stream-progress-fill" class="progress-fill"></div>
+        </div>
+        <div id="stream-log" class="stream-log mono"></div>
+      </section>
+
+      <!-- KPI Strip -->
+      <section id="kpi-strip" class="kpi-strip" aria-label="Сводные метрики подбора"></section>
+
+      <!-- Filter, Sort & Export Toolbar -->
+      <section class="surface toolbar" aria-label="Фильтры и экспорт">
+        <div class="toolbar-row">
+          <div class="field-group field-search">
+            <label for="filter-search" class="field-label">Поиск по отелю, району, номеру, отзыву</label>
+            <input type="search" id="filter-search" class="input" placeholder="Например: бунгало, Белек, аптека, Sea View…">
+          </div>
+
+          <div class="field-group">
+            <label for="filter-currency" class="field-label">Валюта бюджета</label>
+            <select id="filter-currency" class="select mono">
+              <option value="KZT">KZT ₸</option>
+              <option value="RUB">RUB ₽</option>
+              <option value="USD">USD $</option>
+            </select>
+          </div>
+
+          <div class="field-group">
+            <label for="filter-stars" class="field-label">Звёзды (факт)</label>
+            <select id="filter-stars" class="select mono">
+              <option value="all">Все звёзды</option>
+              <option value="5">Только 5★</option>
+              <option value="4">4★ и выше</option>
+              <option value="3">3★ и выше</option>
+            </select>
+          </div>
+
+          <div class="field-group">
+            <label for="filter-rating" class="field-label">Мин. рейтинг</label>
+            <select id="filter-rating" class="select mono">
+              <option value="0">Любой</option>
+              <option value="4.2">от 4.2 ★</option>
+              <option value="4.5" selected>от 4.5 ★</option>
+              <option value="4.6">от 4.6 ★</option>
+              <option value="4.7">от 4.7 ★</option>
+            </select>
+          </div>
+
+          <div class="field-group">
+            <label for="filter-sort" class="field-label">Сортировка</label>
+            <select id="filter-sort" class="select">
+              <option value="match_desc">По совпадению (match_score)</option>
+              <option value="rating_desc">По реальному рейтингу</option>
+              <option value="price_asc">Сначала дешевле</option>
+              <option value="price_desc">Сначала дороже</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="toolbar-bottom">
+          <div class="toggles-group">
+            <label class="toggle-label">
+              <input type="checkbox" id="toggle-hide-low-rating">
+              <span>Скрывать ниже мин. рейтинга</span>
+            </label>
+            <label class="toggle-label">
+              <input type="checkbox" id="toggle-hide-fake">
+              <span>Скрыть фейк-звёзды</span>
+            </label>
+            <label class="toggle-label">
+              <input type="checkbox" id="toggle-first-line">
+              <span>Только 1-я линия</span>
+            </label>
+            <label class="toggle-label">
+              <input type="checkbox" id="toggle-no-failed-must">
+              <span>Без провалов Must-Have</span>
+            </label>
+            <button type="button" id="reset-filters-btn" class="btn btn-sm">Сбросить фильтры</button>
+          </div>
+
+          <div class="export-group" aria-label="Экспорт отчёта">
+            <span class="field-label" style="margin-right:2px;">Экспорт выборки:</span>
+            <button type="button" class="btn btn-sm export-trigger" data-export-format="json" data-export-scope="filtered">JSON</button>
+            <button type="button" class="btn btn-sm export-trigger" data-export-format="md" data-export-scope="filtered">Markdown</button>
+            <button type="button" class="btn btn-sm export-trigger" data-export-format="csv" data-export-scope="filtered">CSV</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Results Feed -->
+      <section aria-labelledby="results-heading">
+        <div class="panel-head" style="margin-bottom:10px;">
+          <h2 id="results-heading" class="section-label" style="margin:0;">2. Проверенные карточки отелей</h2>
+          <span id="results-counter" class="badge mono">0 вариантов</span>
+        </div>
+        <div id="results-list" class="results-list"></div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>TourScout Interactive Demo · Автономная браузерная сборка без серверной части и ключей API</span>
+      <span class="mono">Offline mock dataset · JSON / Markdown / CSV export</span>
+    </div>
+  </footer>
+
+  <!-- Sticky Compare Dock -->
+  <div id="compare-dock" class="compare-dock" role="region" aria-label="Панель сравнения отелей">
+    <div id="compare-dock-items" class="compare-dock-items"></div>
+    <div class="card-actions">
+      <button type="button" id="compare-clear-btn" class="btn btn-sm">Очистить</button>
+      <button type="button" id="compare-open-btn" class="btn btn-sm btn-primary">Сравнить (<span id="compare-count">0</span>)</button>
+    </div>
+  </div>
+
+  <!-- Modal 1: Fact-check & Sources Inspector -->
+  <div id="modal-sources" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modal-sources-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="modal-sources-title" class="modal-title">Проверка источников и фактчекинг</h3>
+        <button type="button" class="btn btn-sm modal-close" data-close="modal-sources" aria-label="Закрыть">✕</button>
+      </div>
+      <div id="modal-sources-body" class="modal-body"></div>
+      <div class="modal-foot">
+        <span class="run-hint">Данные верификации предзаписаны в offline-датасете (без живых запросов к Serper/Tavily/LLM).</span>
+        <button type="button" class="btn btn-sm modal-close" data-close="modal-sources">Закрыть</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 2: Side-by-Side Comparison -->
+  <div id="modal-compare" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modal-compare-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="modal-compare-title" class="modal-title">Сравнение выбранных вариантов</h3>
+        <button type="button" class="btn btn-sm modal-close" data-close="modal-compare" aria-label="Закрыть">✕</button>
+      </div>
+      <div id="modal-compare-body" class="modal-body"></div>
+      <div class="modal-foot">
+        <div class="export-group">
+          <span class="field-label">Экспорт сравнения:</span>
+          <button type="button" class="btn btn-sm export-trigger" data-export-format="json" data-export-scope="compare">JSON</button>
+          <button type="button" class="btn btn-sm export-trigger" data-export-format="md" data-export-scope="compare">Markdown</button>
+          <button type="button" class="btn btn-sm export-trigger" data-export-format="csv" data-export-scope="compare">CSV</button>
+        </div>
+        <button type="button" class="btn btn-sm modal-close" data-close="modal-compare">Закрыть</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 3: Pipeline Trace /api/debug -->
+  <div id="modal-trace" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modal-trace-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="modal-trace-title" class="modal-title">Трассировка пайплайна (/api/debug · Mock)</h3>
+        <button type="button" class="btn btn-sm modal-close" data-close="modal-trace" aria-label="Закрыть">✕</button>
+      </div>
+      <div id="modal-trace-body" class="modal-body"></div>
+      <div class="modal-foot">
+        <span class="run-hint mono">Mock quota usage: 0% live API calls · 3-tier fallback telemetry</span>
+        <button type="button" class="btn btn-sm modal-close" data-close="modal-trace">Закрыть</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 4: Report Export Preview & Download -->
+  <div id="modal-export" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modal-export-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="modal-export-title" class="modal-title">Экспорт отчёта</h3>
+        <button type="button" class="btn btn-sm modal-close" data-close="modal-export" aria-label="Закрыть">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="panel-head">
+          <span id="export-meta" class="badge mono"></span>
+          <div class="export-group">
+            <button type="button" id="export-copy-btn" class="btn btn-sm">Копировать в буфер</button>
+            <button type="button" id="export-download-btn" class="btn btn-sm btn-primary">Скачать файл</button>
+          </div>
+        </div>
+        <pre id="export-preview" class="export-preview mono"></pre>
+      </div>
+      <div class="modal-foot">
+        <span class="run-hint">UTF-8 (для CSV добавляется BOM для корректного открытия кириллицы в Excel).</span>
+        <button type="button" class="btn btn-sm modal-close" data-close="modal-export">Закрыть</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
